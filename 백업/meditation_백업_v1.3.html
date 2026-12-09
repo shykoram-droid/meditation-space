@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>매버릭의 명상 공간</title>
+
+  <!-- ===== CSS: 인테리어 (어떻게 보이는지) ===== -->
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Malgun Gothic', sans-serif;
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+
+    /* 배경 풍경: 화면 전체에 고정 */
+    #scenery {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: -1;
+    }
+
+    /* 구름이 천천히 흘러가는 움직임 */
+    .cloud { animation: drift 60s linear infinite; }
+    .cloud.slow { animation-duration: 90s; }
+    @keyframes drift {
+      from { transform: translateX(-200px); }
+      to   { transform: translateX(1800px); }
+    }
+
+    /* 바다 물결이 반짝이는 움직임 */
+    .wave { animation: shimmer 4s ease-in-out infinite; }
+    .wave:nth-child(2n) { animation-delay: 2s; }
+    @keyframes shimmer {
+      0%, 100% { opacity: 0.2; }
+      50%      { opacity: 0.8; }
+    }
+
+    .waves { animation: bob 5s ease-in-out infinite; }
+    @keyframes bob {
+      0%, 100% { transform: translateX(0); }
+      50%      { transform: translateX(12px); }
+    }
+
+    /* 나뭇잎이 바람에 살랑이는 움직임 */
+    .leaves { animation: sway 6s ease-in-out infinite; }
+    @keyframes sway {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(2deg); }
+    }
+
+    /* 가운데 내용: 화면 가운데보다 약간 위쪽 */
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18vh 20px 40px;
+    }
+
+    h1 {
+      font-size: 80px;
+      margin: 0 0 30px;
+      letter-spacing: 4px;
+      text-shadow: 0 2px 12px rgba(0, 60, 100, 0.6);
+      text-align: center;
+    }
+
+    /* 버튼 세 개를 가로로 배치 */
+    .menu {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .menu button {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      padding: 14px 28px;
+      font-size: 24px;
+      font-family: inherit;
+      border-radius: 30px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.3s;
+    }
+    .menu button:hover,
+    .menu button.active {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1565c0;
+    }
+
+    /* 버튼 아래에 나타나는 설명 상자 */
+    .panel {
+      display: none;
+      margin-top: 30px;
+      width: 100%;
+      max-width: 620px;
+      background: rgba(255, 255, 255, 0.88);
+      color: #33475b;
+      border-radius: 20px;
+      padding: 30px 36px;
+      box-shadow: 0 8px 30px rgba(0, 50, 90, 0.25);
+      line-height: 1.7;
+      animation: fadeIn 0.5s;
+    }
+    .panel.show { display: block; }
+    .panel h2 { color: #1565c0; margin-top: 0; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .center { text-align: center; }
+
+    /* 명상하기 버튼 */
+    .big-button {
+      background: #2162b5;
+      color: white;
+      border: none;
+      padding: 16px 44px;
+      font-size: 20px;
+      font-family: inherit;
+      border-radius: 40px;
+      cursor: pointer;
+    }
+    .big-button:hover { background: #174a8c; }
+
+    /* 명상 중 화면 */
+    #meditating { display: none; }
+    .now { font-size: 26px; color: #00897b; font-weight: bold; }
+    .timer { font-size: 44px; color: #1565c0; margin: 6px 0 16px; }
+    /* 빨리감기 진행 막대 */
+    #progress {
+      width: 100%;
+      accent-color: #26a69a;
+      cursor: pointer;
+      height: 8px;
+    }
+    .hint { font-size: 13px; color: #90a4ae; margin: 4px 0 16px; }
+    .stop-button {
+      background: none;
+      border: 1px solid #90a4ae;
+      color: #607d8b;
+      padding: 6px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* 휴대폰처럼 좁은 화면 */
+    @media (max-width: 600px) {
+      h1 { font-size: 34px; }
+      .menu button { padding: 12px 18px; font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 배경 풍경 그림 (SVG: 코드로 그린 그림) ===== -->
+  <svg id="scenery" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4fa3e0"/>
+        <stop offset="100%" stop-color="#d4f1fb"/>
+      </linearGradient>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1b6fb3"/>
+        <stop offset="100%" stop-color="#3cc4d6"/>
+      </linearGradient>
+      <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f6e4b8"/>
+        <stop offset="100%" stop-color="#e3c387"/>
+      </linearGradient>
+      <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0%" stop-color="#fffbe6" stop-opacity="1"/>
+        <stop offset="100%" stop-color="#fffbe6" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- 하늘 -->
+    <rect width="1600" height="470" fill="url(#sky)"/>
+    <circle cx="1250" cy="150" r="140" fill="url(#sun)"/>
+
+    <!-- 구름 -->
+    <g class="cloud" opacity="0.9">
+      <ellipse cx="200" cy="130" rx="90" ry="28" fill="#ffffff"/>
+      <ellipse cx="250" cy="112" rx="60" ry="30" fill="#ffffff"/>
+    </g>
+    <g class="cloud slow" opacity="0.7">
+      <ellipse cx="700" cy="80" rx="110" ry="24" fill="#ffffff"/>
+      <ellipse cx="660" cy="66" rx="60" ry="24" fill="#ffffff"/>
+    </g>
+
+    <!-- 바다 (하늘과 바다가 맞닿는 수평선) -->
+    <rect y="460" width="1600" height="260" fill="url(#sea)"/>
+
+    <!-- 바다 가운데의 섬: 오른쪽으로 옮김 (설명 상자에 가리지 않게) -->
+    <g transform="translate(1290 466) scale(0.8) translate(-810 -466)">
+      <path d="M660 466 Q730 400 790 405 Q840 380 880 410 Q920 420 960 466 Z" fill="#2f7d45"/>
+      <path d="M700 466 Q760 425 810 430 Q860 418 920 466 Z" fill="#3d9a55"/>
+      <ellipse cx="810" cy="467" rx="160" ry="7" fill="#e9d29a"/>
+      <path d="M840 410 Q838 380 846 360" stroke="#6b4f2a" stroke-width="4" fill="none"/>
+      <path d="M846 360 q-20 -2 -30 10 M846 360 q18 -6 30 4 M846 360 q-6 -16 -22 -18 M846 360 q8 -14 24 -14" stroke="#2a6b3a" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </g>
+
+    <!-- 반짝이는 물결: 구불구불한 물결 모양 -->
+    <g class="waves">
+      <path class="wave" d="M200 520 q10 -7 20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M500 560 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M1030 515 q10 -7 20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M1300 600 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M850 625 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M120 645 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M640 500 q10 -7 20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="wave" d="M380 600 q10 -7 20 0 t20 0 t20 0 t20 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+
+    <!-- 모래사장 -->
+    <path d="M0 700 Q400 650 800 690 Q1200 730 1600 670 L1600 900 L0 900 Z" fill="url(#sand)"/>
+    <path d="M0 700 Q400 650 800 690 Q1200 730 1600 670" stroke="#ffffff" stroke-width="6" fill="none" opacity="0.7"/>
+
+    <!-- 왼쪽 야자수 -->
+    <path d="M190 900 Q170 760 230 560" stroke="#7a5a32" stroke-width="22" fill="none" stroke-linecap="round"/>
+    <g class="leaves" style="transform-origin: 230px 560px;">
+      <path d="M230 560 Q150 520 70 570 Q150 535 230 560" fill="#2e8b57"/>
+      <path d="M230 560 Q170 470 90 450 Q175 490 230 560" fill="#3aa36a"/>
+      <path d="M230 560 Q250 460 330 430 Q265 490 230 560" fill="#2e8b57"/>
+      <path d="M230 560 Q320 520 400 560 Q310 540 230 560" fill="#3aa36a"/>
+      <path d="M230 560 Q300 600 330 670 Q280 610 230 560" fill="#27794b"/>
+      <path d="M230 560 Q160 600 120 670 Q180 605 230 560" fill="#27794b"/>
+    </g>
+
+    <!-- 오른쪽 야자수 -->
+    <path d="M1420 900 Q1450 760 1370 590" stroke="#7a5a32" stroke-width="20" fill="none" stroke-linecap="round"/>
+    <g class="leaves" style="transform-origin: 1370px 590px;">
+      <path d="M1370 590 Q1290 560 1220 600 Q1300 570 1370 590" fill="#2e8b57"/>
+      <path d="M1370 590 Q1320 500 1250 480 Q1330 520 1370 590" fill="#3aa36a"/>
+      <path d="M1370 590 Q1400 490 1480 470 Q1410 520 1370 590" fill="#2e8b57"/>
+      <path d="M1370 590 Q1460 560 1540 600 Q1450 575 1370 590" fill="#3aa36a"/>
+      <path d="M1370 590 Q1430 640 1450 700 Q1410 640 1370 590" fill="#27794b"/>
+    </g>
+
+    <!-- 앞쪽 수풀: 양쪽은 조금 위로, 가운데에도 추가 -->
+    <ellipse cx="80" cy="850" rx="170" ry="80" fill="#2f8a4f"/>
+    <ellipse cx="300" cy="870" rx="150" ry="60" fill="#3aa36a"/>
+    <ellipse cx="1520" cy="850" rx="180" ry="80" fill="#2f8a4f"/>
+    <ellipse cx="1300" cy="875" rx="140" ry="55" fill="#3aa36a"/>
+    <!-- 가운데 수풀 -->
+    <ellipse cx="640" cy="860" rx="120" ry="50" fill="#3aa36a"/>
+    <ellipse cx="780" cy="845" rx="110" ry="55" fill="#2f8a4f"/>
+    <ellipse cx="940" cy="862" rx="130" ry="48" fill="#3aa36a"/>
+    <!-- 모래 위 풀 포기 -->
+    <path d="M520 800 q-6 -30 -18 -42 M520 800 q0 -34 4 -50 M520 800 q8 -28 22 -38 M526 800 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M1080 805 q-6 -30 -18 -42 M1080 805 q0 -34 4 -50 M1080 805 q8 -28 22 -38 M1086 805 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M700 780 q-6 -30 -18 -42 M700 780 q0 -34 4 -50 M700 780 q8 -28 22 -38 M706 780 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M880 790 q-6 -30 -18 -42 M880 790 q0 -34 4 -50 M880 790 q8 -28 22 -38 M886 790 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M430 830 q-6 -30 -18 -42 M430 830 q0 -34 4 -50 M430 830 q8 -28 22 -38 M436 830 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M1180 830 q-6 -30 -18 -42 M1180 830 q0 -34 4 -50 M1180 830 q8 -28 22 -38 M1186 830 q4 -22 14 -30" stroke="#3a9a5c" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </svg>
+
+  <!-- ===== HTML: 뼈대 (무엇이 있는지) ===== -->
+  <main>
+    <h1>매버릭의 명상 공간</h1>
+
+    <div class="menu">
+      <button id="btn-about" onclick="showPanel('about')">공간 알아보기</button>
+      <button id="btn-todo"  onclick="showPanel('todo')">공간에서 할일</button>
+      <button id="btn-meet"  onclick="showPanel('meet')">공간에서 만남</button>
+    </div>
+
+    <!-- 1) 공간 알아보기 -->
+    <section id="panel-about" class="panel">
+      <h2>🌊 이곳은 명상을 위한 공간입니다</h2>
+      <p>
+        잔잔한 파도 소리와 푸른 바다, 따뜻한 모래사장이 있는 이곳은
+        바쁜 일상에서 잠시 벗어나 나 자신에게 집중하는 공간이에요.
+        하루 5분, 이곳에서 호흡에 귀 기울여 보세요.
+      </p>
+      <p><b>명상이 주는 선물</b></p>
+      <ul>
+        <li>🧠 <b>스트레스 감소</b>: 긴장된 몸과 마음을 편안하게 풀어줘요.</li>
+        <li>🎯 <b>집중력 향상</b>: 흩어진 생각을 한곳에 모으는 힘이 길러져요.</li>
+        <li>😴 <b>깊은 잠</b>: 마음이 차분해져 잠드는 데 도움이 돼요.</li>
+        <li>💚 <b>감정 다스리기</b>: 화나 불안을 한발 떨어져 바라볼 수 있어요.</li>
+      </ul>
+    </section>
+
+    <!-- 2) 공간에서 할일 -->
+    <section id="panel-todo" class="panel center">
+      <div id="ready">
+        <h2>🧘 5분 명상</h2>
+        <p>편안하게 앉아 눈을 감고, 음악에 맞춰 천천히 호흡해 보세요.</p>
+        <button class="big-button" onclick="startMeditation()">명상하기</button>
+      </div>
+      <div id="meditating">
+        <p class="now">명상 중입니다…</p>
+        <p class="timer" id="timer">05:00</p>
+        <!-- 진행 막대: 손잡이를 끌어서 빨리감기 -->
+        <input type="range" id="progress" min="0" max="300" value="0"
+               oninput="seekTo(this.value)">
+        <p class="hint">동그란 손잡이를 끌면 시간을 앞뒤로 옮길 수 있어요</p>
+        <button class="stop-button" onclick="finishMeditation()">그만하기</button>
+      </div>
+    </section>
+
+    <!-- 3) 공간에서 만남 -->
+    <section id="panel-meet" class="panel center">
+      <h2>🤝 공간에서 만남</h2>
+      <p>
+        이곳은 함께 명상하는 <b>오프라인 명상 모임</b>을 위한 공간이에요.<br>
+        현재 <b>2027년 하반기에 시작할 예정</b>입니다. 곧 만나요!
+      </p>
+    </section>
+  </main>
+
+  <!-- ===== JavaScript: 움직임 (무엇을 하는지) ===== -->
+  <script>
+    // ---------- 버튼을 누르면 해당 설명 상자만 보여주기 ----------
+    // 이미 열려 있는 버튼을 한 번 더 누르면 닫기 (토글)
+    function showPanel(name) {
+      const names = ['about', 'todo', 'meet'];
+      const alreadyOpen = document.getElementById('panel-' + name).classList.contains('show');
+      if (alreadyOpen) name = '';   // 열려 있었다면 → 아무것도 안 보이게
+      names.forEach(function (n) {
+        document.getElementById('panel-' + n).classList.toggle('show', n === name);
+        document.getElementById('btn-' + n).classList.toggle('active', n === name);
+      });
+    }
+
+    // ---------- 5분 명상 타이머 ----------
+    const MEDITATION_SECONDS = 5 * 60;   // 5분 = 300초
+    let timerId = null;
+    let endTime = 0;
+
+    function startMeditation() {
+      document.getElementById('ready').style.display = 'none';
+      document.getElementById('meditating').style.display = 'block';
+      endTime = Date.now() + MEDITATION_SECONDS * 1000;
+      updateTimer();
+      timerId = setInterval(updateTimer, 1000);
+      startMusic();
+    }
+
+    function updateTimer() {
+      const left = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+      const min = String(Math.floor(left / 60)).padStart(2, '0');
+      const sec = String(left % 60).padStart(2, '0');
+      document.getElementById('timer').textContent = min + ':' + sec;
+      document.getElementById('progress').value = MEDITATION_SECONDS - left;  // 막대 위치 맞추기
+      if (left <= 0) finishMeditation();
+    }
+
+    // 막대를 끌었을 때: 지난 시간을 그 위치로 옮기기
+    function seekTo(elapsed) {
+      endTime = Date.now() + (MEDITATION_SECONDS - Number(elapsed)) * 1000;
+      updateTimer();
+    }
+
+    function finishMeditation() {
+      clearInterval(timerId);
+      stopMusic();
+      document.getElementById('meditating').style.display = 'none';
+      document.getElementById('ready').style.display = 'block';
+    }
+
+    // ---------- 피아노 느낌의 잔잔한 음악 (브라우저가 직접 연주) ----------
+    let audio = null;      // 소리를 만드는 장치
+    let master = null;     // 전체 볼륨
+    let musicLoop = null;
+    let nextBarTime = 0;
+    let barCount = 0;
+
+    const BAR = 3.6;       // 한 마디 길이(초): 4.8 → 3.6으로 줄여 약 1.3배 빠르게
+    // 화음 순서: C → Am → F → G (편안한 진행)
+    const CHORDS = [
+      [130.81, 196.00, 261.63, 329.63],
+      [110.00, 164.81, 220.00, 261.63],
+      [87.31, 130.81, 174.61, 220.00],
+      [98.00, 146.83, 196.00, 246.94]
+    ];
+    // 멜로디에 쓰는 맑은 음들 (5음 음계)
+    const MELODY = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
+    function startMusic() {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      master = audio.createGain();
+      master.gain.value = 0.5;
+
+      // 은은한 울림(메아리) 효과
+      const delay = audio.createDelay();
+      delay.delayTime.value = 0.4;
+      const feedback = audio.createGain();
+      feedback.gain.value = 0.35;
+      const wet = audio.createGain();
+      wet.gain.value = 0.35;
+      master.connect(audio.destination);
+      master.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(wet);
+      wet.connect(audio.destination);
+
+      barCount = 0;
+      nextBarTime = audio.currentTime + 0.2;
+      scheduleMusic();
+      musicLoop = setInterval(scheduleMusic, 500);
+    }
+
+    // 피아노 건반 하나를 '띵' 하고 누르는 소리
+    function playNote(freq, time, length, volume) {
+      const tone = audio.createOscillator();
+      const overtone = audio.createOscillator();
+      const overtoneVol = audio.createGain();
+      const env = audio.createGain();
+
+      tone.type = 'triangle';
+      tone.frequency.value = freq;
+      overtone.type = 'sine';
+      overtone.frequency.value = freq * 2;
+      overtoneVol.gain.value = 0.25;
+
+      tone.connect(env);
+      overtone.connect(overtoneVol);
+      overtoneVol.connect(env);
+      env.connect(master);
+
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.exponentialRampToValueAtTime(volume, time + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + length);
+
+      tone.start(time);
+      overtone.start(time);
+      tone.stop(time + length + 0.1);
+      overtone.stop(time + length + 0.1);
+    }
+
+    // 앞으로 연주할 마디를 미리 준비해 두기
+    function scheduleMusic() {
+      if (!audio) return;
+      while (nextBarTime < audio.currentTime + 2) {
+        const chord = CHORDS[barCount % CHORDS.length];
+        const beat = BAR / 8;
+
+        // 왼손: 화음을 천천히 펼쳐서 연주
+        playNote(chord[0], nextBarTime, 4.0, 0.22);
+        playNote(chord[1], nextBarTime + beat, 3.2, 0.12);
+        playNote(chord[2], nextBarTime + beat * 2, 3.0, 0.12);
+        playNote(chord[3], nextBarTime + beat * 3, 2.8, 0.10);
+        playNote(chord[2], nextBarTime + beat * 5, 2.4, 0.08);
+
+        // 오른손: 가끔씩 맑은 멜로디
+        for (let i = 0; i < 3; i++) {
+          if (Math.random() < 0.6) {
+            const note = MELODY[Math.floor(Math.random() * MELODY.length)];
+            const when = nextBarTime + beat * (i * 3 + Math.floor(Math.random() * 2));
+            playNote(note, when, 2.6, 0.09);
+          }
+        }
+
+        nextBarTime += BAR;
+        barCount++;
+      }
+    }
+
+    function stopMusic() {
+      if (!audio) return;
+      clearInterval(musicLoop);
+      const ctx = audio;
+      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(0, ctx.currentTime + 2);   // 2초 동안 서서히 작아지기
+      setTimeout(function () { ctx.close(); }, 2500);
+      audio = null;
+    }
+  </script>
+
+</body>
+</html>
