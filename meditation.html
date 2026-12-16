@@ -71,6 +71,13 @@
       0%, 100% { transform: translateY(0); }
       50%      { transform: translateY(3px); }
     }
+    /* 개미 다리: 세 개씩 번갈아 앞뒤로 움직이며 걷기 */
+    .legs-a, .legs-b { transform-origin: 0px -2px; animation: step 0.24s ease-in-out infinite alternate; }
+    .legs-b { animation-delay: -0.24s; }
+    @keyframes step {
+      from { transform: skewX(28deg); }
+      to   { transform: skewX(-28deg); }
+    }
     .fishing-line { display: none; }
     .fishing .fishing-line { display: inline; }
 
@@ -379,6 +386,37 @@
     <!-- 모래사장 -->
     <path d="M0 700 Q400 650 800 690 Q1200 730 1600 670 L1600 900 L0 900 Z" fill="url(#sand)"/>
     <path d="M0 700 Q400 650 800 690 Q1200 730 1600 670" stroke="#ffffff" stroke-width="6" fill="none" opacity="0.7"/>
+
+    <!-- 개미 한 마리 모양 (옆에서 본 모습, 오른쪽을 보고 있음) -->
+    <defs>
+      <g id="ant">
+        <!-- 다리 6개: 세 개씩 두 묶음이 번갈아 움직여요 -->
+        <g class="legs-a" stroke="#000" stroke-width="0.45" fill="none" stroke-linecap="round">
+          <path d="M1.6 -2 L2.4 -1.2 L2.8 0"/>
+          <path d="M0.4 -2 L0.6 -1.1 L0.3 0" opacity="0.7"/>
+          <path d="M-0.6 -2 L-1.6 -1.2 L-2.2 0"/>
+        </g>
+        <g class="legs-b" stroke="#000" stroke-width="0.45" fill="none" stroke-linecap="round">
+          <path d="M1.4 -2 L2.2 -1.2 L2.6 0" opacity="0.7"/>
+          <path d="M0.6 -2 L0.8 -1.1 L0.5 0"/>
+          <path d="M-0.4 -2 L-1.4 -1.2 L-2 0" opacity="0.7"/>
+        </g>
+        <!-- 몸: 배, 가슴, 머리 -->
+        <ellipse cx="-3" cy="-2.6" rx="2.6" ry="1.8" fill="#000"/>
+        <ellipse cx="0.6" cy="-2.3" rx="1.5" ry="0.8" fill="#000"/>
+        <circle cx="3.6" cy="-2.7" r="1.2" fill="#000"/>
+        <!-- 더듬이 2개 -->
+        <path d="M4.2 -3.6 Q4.6 -5.4 6.2 -5.6 M3.8 -3.8 Q3.9 -5.8 5.4 -6.2" stroke="#000" stroke-width="0.35" fill="none" stroke-linecap="round"/>
+      </g>
+    </defs>
+    <!-- 개미 세 마리 줄: JavaScript가 나타났다 사라지게 해요 -->
+    <g id="ants" style="display: none;">
+      <g id="ants-flip">
+        <use href="#ant" x="0" y="0"/>
+        <use href="#ant" x="-12" y="0.4"/>
+        <use href="#ant" x="-24" y="-0.3"/>
+      </g>
+    </g>
 
     <!-- 왼쪽 야자수: 잎을 풍성하게, 바람에 더 흔들리게 -->
     <g id="palm-left">
@@ -802,6 +840,46 @@
     }
 
     boatLoop();
+
+    // ---------- 모래사장 개미: 세 마리가 줄지어 나타났다가 5초 안에 돌아가요 ----------
+    async function antLoop() {
+      const ants = document.getElementById('ants');
+      const flip = document.getElementById('ants-flip');
+      await wait(random(2000, 5000));
+      while (true) {
+        // 화면 배율: 개미 한 마리가 실제 화면에서 약 0.2cm(8px)가 되도록
+        const screenScale = Math.max(window.innerWidth / 1600, window.innerHeight / 900);
+        const size = 1.6 / screenScale;               // 개미 그림(길이 약 10)을 8px로
+        const fromLeft = Math.random() < 0.5;
+        const y = random(728, 762);                   // 모래사장 위 (풀숲에 가리지 않는 높이)
+        const inDist = random(90, 160) / screenScale + 30 * size;  // 화면 안으로 들어오는 거리
+        const outX  = fromLeft ? view.left - 8 * size : view.right + 8 * size;     // 화면 밖
+        const stopX = fromLeft ? outX + inDist : outX - inDist;
+        const backX = outX;                                                         // 줄 전체가 화면 밖으로
+        const pos = function (x) { return 'translate(' + x + 'px,' + y + 'px) scale(' + size + ')'; };
+
+        // 들어오기 (머리가 가는 방향을 보도록)
+        flip.setAttribute('transform', fromLeft ? '' : 'scale(-1 1)');
+        ants.style.display = 'inline';
+        const comeIn = ants.animate([{ transform: pos(outX) }, { transform: pos(stopX) }],
+                                    { duration: 2100, easing: 'linear', fill: 'forwards' });
+        await comeIn.finished;
+
+        // 잠깐 멈췄다가 방향을 돌려 나타난 쪽으로 돌아가기 (전체 5초 안에)
+        await wait(300);
+        // (뒤돌 때 줄 위치가 튀지 않도록 맨 뒤 개미가 새 선두가 되게 맞춤)
+        flip.setAttribute('transform', fromLeft ? 'translate(-24 0) scale(-1 1)' : 'translate(24 0)');
+        const goOut = ants.animate([{ transform: pos(stopX) }, { transform: pos(backX) }],
+                                   { duration: 2300, easing: 'linear', fill: 'forwards' });
+        comeIn.cancel();
+        await goOut.finished;
+        ants.style.display = 'none';
+        goOut.cancel();
+        await wait(random(3000, 9000));               // 랜덤한 간격으로 다시 나타나기
+      }
+    }
+
+    antLoop();
   </script>
 
 </body>
