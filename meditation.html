@@ -409,13 +409,13 @@
         <path d="M4.2 -3.6 Q4.6 -5.4 6.2 -5.6 M3.8 -3.8 Q3.9 -5.8 5.4 -6.2" stroke="#000" stroke-width="0.35" fill="none" stroke-linecap="round"/>
       </g>
     </defs>
-    <!-- 개미 세 마리 줄: JavaScript가 나타났다 사라지게 해요 -->
-    <g id="ants" style="display: none;">
-      <g id="ants-flip">
-        <use href="#ant" x="0" y="0"/>
-        <use href="#ant" x="-12" y="0.4"/>
-        <use href="#ant" x="-24" y="-0.3"/>
-      </g>
+    <!-- 개미 다섯 마리: 한 마리씩 따로 움직여요 (JavaScript가 나타났다 사라지게 해요) -->
+    <g id="ants">
+      <use class="ant" href="#ant" style="display: none;"/>
+      <use class="ant" href="#ant" style="display: none;"/>
+      <use class="ant" href="#ant" style="display: none;"/>
+      <use class="ant" href="#ant" style="display: none;"/>
+      <use class="ant" href="#ant" style="display: none;"/>
     </g>
 
     <!-- 왼쪽 야자수: 잎을 풍성하게, 바람에 더 흔들리게 -->
@@ -841,41 +841,66 @@
 
     boatLoop();
 
-    // ---------- 모래사장 개미: 세 마리가 줄지어 나타났다가 5초 안에 돌아가요 ----------
+    // ---------- 모래사장 개미: 다섯 마리가 모래사장 가운데까지 왔다가 돌아가요 ----------
+    const ANT_LENGTH = 12;      // 개미 그림 한 마리의 길이 (그림 단위)
+    const ANT_SPEED = 60;       // 걷는 빠르기 (실제 화면에서 1초에 60px)
+
+    // 한 지점에서 다른 지점까지, 위아래로 조금씩 흔들리며 걷는 길 만들기
+    function antPath(x1, x2, baseY, size, facingRight) {
+      const steps = 6;
+      const frames = [];
+      for (let k = 0; k <= steps; k++) {
+        const x = x1 + (x2 - x1) * k / steps;
+        const y = baseY + (k === 0 || k === steps ? 0 : random(-3, 3) * size);
+        const sx = facingRight ? size : -size;      // 머리가 가는 방향을 보도록
+        frames.push({ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + sx + ',' + size + ')' });
+      }
+      return frames;
+    }
+
+    // 개미 한 마리: 순서만큼 늦게 출발 → 가운데까지 → 뒤돌아 → 나타난 쪽으로 사라짐
+    async function walkAnt(el, order, trip) {
+      const s = trip.size;
+      const startDelay = order * trip.gapMs;        // 앞 개미와 몸길이 3배만큼 떨어지도록
+      await wait(startDelay);
+
+      const outX = trip.fromLeft ? view.left - 8 * s : view.right + 8 * s;       // 화면 밖
+      const midX = 800 + random(-25, 25) * s;       // 모래사장 가운데 근처
+      const baseY = trip.y + random(-7, 7) * s;     // 위아래로 섞이게
+      const ms = Math.abs(midX - outX) * trip.screenScale / ANT_SPEED * 1000;
+
+      el.style.display = 'inline';
+      const comeIn = el.animate(antPath(outX, midX, baseY, s, trip.fromLeft),
+                                { duration: ms, easing: 'linear', fill: 'forwards' });
+      await comeIn.finished;
+      await wait(random(200, 500));                 // 잠깐 멈췄다가
+      const goOut = el.animate(antPath(midX, outX, baseY, s, !trip.fromLeft),
+                               { duration: ms, easing: 'linear', fill: 'forwards' });
+      comeIn.cancel();
+      await goOut.finished;
+      el.style.display = 'none';
+      goOut.cancel();
+    }
+
     async function antLoop() {
-      const ants = document.getElementById('ants');
-      const flip = document.getElementById('ants-flip');
+      const ants = document.querySelectorAll('#ants .ant');
       await wait(random(2000, 5000));
       while (true) {
-        // 화면 배율: 개미 한 마리가 실제 화면에서 약 0.2cm(8px)가 되도록
+        // 화면 배율: 화면 크기가 달라도 개미가 늘 같은 크기로 보이도록
         const screenScale = Math.max(window.innerWidth / 1600, window.innerHeight / 900);
-        const size = 1.6 / screenScale;               // 개미 그림(길이 약 10)을 8px로
-        const fromLeft = Math.random() < 0.5;
-        const y = random(728, 762);                   // 모래사장 위 (풀숲에 가리지 않는 높이)
-        const inDist = random(90, 160) / screenScale + 30 * size;  // 화면 안으로 들어오는 거리
-        const outX  = fromLeft ? view.left - 8 * size : view.right + 8 * size;     // 화면 밖
-        const stopX = fromLeft ? outX + inDist : outX - inDist;
-        const backX = outX;                                                         // 줄 전체가 화면 밖으로
-        const pos = function (x) { return 'translate(' + x + 'px,' + y + 'px) scale(' + size + ')'; };
-
-        // 들어오기 (머리가 가는 방향을 보도록)
-        flip.setAttribute('transform', fromLeft ? '' : 'scale(-1 1)');
-        ants.style.display = 'inline';
-        const comeIn = ants.animate([{ transform: pos(outX) }, { transform: pos(stopX) }],
-                                    { duration: 2100, easing: 'linear', fill: 'forwards' });
-        await comeIn.finished;
-
-        // 잠깐 멈췄다가 방향을 돌려 나타난 쪽으로 돌아가기 (전체 5초 안에)
-        await wait(300);
-        // (뒤돌 때 줄 위치가 튀지 않도록 맨 뒤 개미가 새 선두가 되게 맞춤)
-        flip.setAttribute('transform', fromLeft ? 'translate(-24 0) scale(-1 1)' : 'translate(24 0)');
-        const goOut = ants.animate([{ transform: pos(stopX) }, { transform: pos(backX) }],
-                                   { duration: 2300, easing: 'linear', fill: 'forwards' });
-        comeIn.cancel();
-        await goOut.finished;
-        ants.style.display = 'none';
-        goOut.cancel();
-        await wait(random(3000, 9000));               // 랜덤한 간격으로 다시 나타나기
+        const size = 1.6 / screenScale;
+        const spacingPx = ANT_LENGTH * 4 * size * screenScale;  // 몸길이 + 몸길이 3배 간격
+        const trip = {
+          size: size,
+          screenScale: screenScale,
+          fromLeft: Math.random() < 0.5,
+          y: random(735, 755),                      // 모래사장 위 (풀숲에 가리지 않는 높이)
+          gapMs: spacingPx / ANT_SPEED * 1000
+        };
+        const walks = [];
+        ants.forEach(function (el, i) { walks.push(walkAnt(el, i, trip)); });
+        await Promise.all(walks);                   // 다섯 마리가 모두 사라지면
+        await wait(random(3000, 9000));             // 랜덤한 간격으로 다시 나타나기
       }
     }
 
