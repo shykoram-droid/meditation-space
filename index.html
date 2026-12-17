@@ -847,7 +847,7 @@
     const ANT_BASE_SIZE = 1.33; // 가로 화면에서 그림 기준 개미 크기 (PC 1920x1080에서 이전과 같은 크기)
     const ANT_MIN_PX = 7;       // 아무리 작은 화면이라도 개미 길이는 최소 7px
     const PORTRAIT_BOOST = 1.10;   // 핸드폰 세로 화면: 기본 계산보다 10% 크게
-    const LANDSCAPE_BOOST = 1.15;  // 핸드폰 가로 화면: 세로 화면 개미보다 15% 크게
+    const LANDSCAPE_BOOST = 2.0;   // 핸드폰 가로 화면: 세로 화면 개미의 2배 크기
     const PHONE_SHORT_SIDE = 600;  // 짧은 쪽이 600px보다 작으면 핸드폰으로 봐요
 
     // 화면 크기(w x h)에서 배경 노출 정도를 감안한 개미 길이(px) 계산
@@ -865,7 +865,7 @@
         return baseAntPx(w, h) * PORTRAIT_BOOST;                         // 세로 화면
       }
       if (h < PHONE_SHORT_SIDE) {
-        // 핸드폰 가로 화면: 같은 폰을 세로로 들었을 때 크기보다 15% 크게
+        // 핸드폰 가로 화면: 같은 폰을 세로로 들었을 때 크기의 2배
         return baseAntPx(h, w) * PORTRAIT_BOOST * LANDSCAPE_BOOST;
       }
       return baseAntPx(w, h);                                            // PC·태블릿 가로 화면 (기존 그대로)
