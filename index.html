@@ -844,32 +844,9 @@
     // ---------- 모래사장 개미: 다섯 마리가 모래사장 가운데까지 왔다가 돌아가요 ----------
     const ANT_LENGTH = 12;      // 개미 그림 한 마리의 길이 (그림 단위)
     const ANT_SPEED = 60;       // 기준 걷는 빠르기 (1.6px 단위 개미일 때 1초에 60px, 크기에 비례해 바뀜)
-    const ANT_BASE_SIZE = 1.33; // 가로 화면에서 그림 기준 개미 크기 (PC 1920x1080에서 이전과 같은 크기)
-    const ANT_MIN_PX = 7;       // 아무리 작은 화면이라도 개미 길이는 최소 7px
-    const PORTRAIT_BOOST = 1.10;   // 핸드폰 세로 화면: 기본 계산보다 10% 크게
-    const LANDSCAPE_BOOST = 2.0;   // 핸드폰 가로 화면: 세로 화면 개미의 2배 크기
-    const PHONE_SHORT_SIDE = 600;  // 짧은 쪽이 600px보다 작으면 핸드폰으로 봐요
-
-    // 화면 크기(w x h)에서 배경 노출 정도를 감안한 개미 길이(px) 계산
-    function baseAntPx(w, h) {
-      const s = Math.max(w / 1600, h / 900);             // 그림이 화면에 그려지는 배율
-      const exposure = Math.min(1, w / s / 1600);        // 배경 가로가 얼마나 보이는지 (1 = 전부)
-      const size = Math.max(ANT_BASE_SIZE * Math.sqrt(exposure), ANT_MIN_PX / (ANT_LENGTH * s));
-      return ANT_LENGTH * size * s;
-    }
-
-    // 지금 화면에 맞는 개미 길이(px)
-    function antPixelLength() {
-      const w = window.innerWidth, h = window.innerHeight;
-      if (w < h) {
-        return baseAntPx(w, h) * PORTRAIT_BOOST;                         // 세로 화면
-      }
-      if (h < PHONE_SHORT_SIDE) {
-        // 핸드폰 가로 화면: 같은 폰을 세로로 들었을 때 크기의 2배
-        return baseAntPx(h, w) * PORTRAIT_BOOST * LANDSCAPE_BOOST;
-      }
-      return baseAntPx(w, h);                                            // PC·태블릿 가로 화면 (기존 그대로)
-    }
+    // 개미 크기 (그림 단위): 야자수·섬처럼 풍경 그림과 같은 비율로 함께 커지고 작아져요
+    // (PC 1920x1080에서 개미 길이 약 19px)
+    const ANT_SIZE = 1.33;
 
     // 한 지점에서 다른 지점까지, 위아래로 조금씩 흔들리며 걷는 길 만들기
     function antPath(x1, x2, baseY, size, facingRight) {
@@ -914,8 +891,8 @@
       while (true) {
         // 화면 배율: 그림(1600x900)이 실제 화면에 몇 배로 그려지는지
         const screenScale = Math.max(window.innerWidth / 1600, window.innerHeight / 900);
-        const antPx = antPixelLength();                                  // 실제 화면 속 개미 길이(px)
-        const size = antPx / (ANT_LENGTH * screenScale);                 // 그림 단위 크기로 바꾸기
+        const size = ANT_SIZE;                                           // 회차마다 늘 같은 크기
+        const antPx = ANT_LENGTH * size * screenScale;                   // 실제 화면 속 개미 길이(px)
         const speedPx = ANT_SPEED * antPx / ANT_LENGTH / 1.6;           // 개미 크기에 맞춘 걷는 빠르기
         const spacingPx = antPx * 4;                                     // 몸길이 + 몸길이 3배 간격
         const trip = {
