@@ -843,7 +843,9 @@
 
     // ---------- 모래사장 개미: 다섯 마리가 모래사장 가운데까지 왔다가 돌아가요 ----------
     const ANT_LENGTH = 12;      // 개미 그림 한 마리의 길이 (그림 단위)
-    const ANT_SPEED = 60;       // 걷는 빠르기 (실제 화면에서 1초에 60px)
+    const ANT_SPEED = 60;       // 기준 걷는 빠르기 (1.6px 단위 개미일 때 1초에 60px, 크기에 비례해 바뀜)
+    const ANT_BASE_SIZE = 1.33; // 가로 화면에서 그림 기준 개미 크기 (PC 1920x1080에서 이전과 같은 크기)
+    const ANT_MIN_PX = 7;       // 아무리 작은 화면이라도 개미 길이는 최소 7px
 
     // 한 지점에서 다른 지점까지, 위아래로 조금씩 흔들리며 걷는 길 만들기
     function antPath(x1, x2, baseY, size, facingRight) {
@@ -867,7 +869,7 @@
       const outX = trip.fromLeft ? view.left - 8 * s : view.right + 8 * s;       // 화면 밖
       const midX = 800 + random(-25, 25) * s;       // 모래사장 가운데 근처
       const baseY = trip.y + random(-7, 7) * s;     // 위아래로 섞이게
-      const ms = Math.abs(midX - outX) * trip.screenScale / ANT_SPEED * 1000;
+      const ms = Math.abs(midX - outX) * trip.screenScale / trip.speedPx * 1000;
 
       el.style.display = 'inline';
       const comeIn = el.animate(antPath(outX, midX, baseY, s, trip.fromLeft),
@@ -886,16 +888,23 @@
       const ants = document.querySelectorAll('#ants .ant');
       await wait(random(2000, 5000));
       while (true) {
-        // 화면 배율: 화면 크기가 달라도 개미가 늘 같은 크기로 보이도록
+        // 화면 배율: 그림(1600x900)이 실제 화면에 몇 배로 그려지는지
         const screenScale = Math.max(window.innerWidth / 1600, window.innerHeight / 900);
-        const size = 1.6 / screenScale;
-        const spacingPx = ANT_LENGTH * 4 * size * screenScale;  // 몸길이 + 몸길이 3배 간격
+        // 배경이 얼마나 보이는지 (가로 화면 = 1, 세로 화면처럼 양옆이 잘리면 1보다 작아짐)
+        const exposure = Math.min(1, window.innerWidth / screenScale / 1600);
+        // 개미 크기를 배경에 맞춰요: 가로 화면은 PC와 같은 비율, 세로 화면은 보이는 범위만큼 작게
+        let size = ANT_BASE_SIZE * Math.sqrt(exposure);
+        size = Math.max(size, ANT_MIN_PX / (ANT_LENGTH * screenScale));  // 너무 작아지지 않게
+        const antPx = ANT_LENGTH * size * screenScale;                   // 실제 화면 속 개미 길이(px)
+        const speedPx = ANT_SPEED * antPx / ANT_LENGTH / 1.6;           // 개미 크기에 맞춘 걷는 빠르기
+        const spacingPx = antPx * 4;                                     // 몸길이 + 몸길이 3배 간격
         const trip = {
           size: size,
           screenScale: screenScale,
+          speedPx: speedPx,
           fromLeft: Math.random() < 0.5,
           y: random(735, 755),                      // 모래사장 위 (풀숲에 가리지 않는 높이)
-          gapMs: spacingPx / ANT_SPEED * 1000
+          gapMs: spacingPx / speedPx * 1000
         };
         const walks = [];
         ants.forEach(function (el, i) { walks.push(walkAnt(el, i, trip)); });
