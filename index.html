@@ -684,7 +684,6 @@
 
     // ---------- 명상 일지: 마친 날짜·시각을 브라우저에 한 줄씩 저장 ----------
     const JOURNAL_KEY = 'meditationJournal';   // 브라우저 저장소에서 쓰는 이름
-    const MINUTES_PER_SESSION = 5;             // 기록 1회 = 5분
 
     function pad2(n) { return String(n).padStart(2, '0'); }
     // 날짜를 '2026-12-18' 모양 글자로
@@ -759,7 +758,12 @@
       document.getElementById('j-month').textContent  = monthCount + '회';
       document.getElementById('j-streak').textContent = streak + '일';
       document.getElementById('j-last').textContent   = lastText;
-      document.getElementById('j-total').textContent  = days.length * MINUTES_PER_SESSION + '분';
+      // 누적 시간: 기록 1회 = 타이머 시간(MEDITATION_SECONDS), 1분이 안 되는 나머지는 초로 표시
+      const totalSec = days.length * MEDITATION_SECONDS;
+      const totalMin = Math.floor(totalSec / 60), restSec = totalSec % 60;
+      let totalText = totalMin + '분';                       // 예: '15분'
+      if (restSec) totalText = (totalMin ? totalMin + '분 ' : '') + restSec + '초';  // 예: '1분 10초', '30초'
+      document.getElementById('j-total').textContent = totalText;
     }
 
     // ---------- 숨쉬기 안내 원: 4초 들이쉬기 → 8초 내쉬기 반복 ----------
