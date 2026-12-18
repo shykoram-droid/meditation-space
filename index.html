@@ -158,6 +158,48 @@
     }
     .big-button:hover { background: #2a3b04; }
 
+    /* 명상하기 + 명상 일지 버튼을 나란히 */
+    .ready-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    /* 명상 일지 버튼: 테두리만 있는 버튼, 열려 있으면 색이 채워져요 */
+    .big-button.journal-button {
+      background: rgba(255, 255, 255, 0.6);
+      color: #5d7a12;
+      box-shadow: inset 0 0 0 2px #80a125;
+    }
+    .big-button.journal-button:hover,
+    .big-button.journal-button.active {
+      background: #80a125;
+      color: white;
+    }
+
+    /* 명상 일지 상자 */
+    #journal { display: none; margin-top: 18px; }
+    #journal.show { display: block; animation: fadeIn 0.5s; }
+    .journal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));   /* 글자 길이와 상관없이 같은 너비 */
+      gap: 10px;
+    }
+    .journal-item {
+      background: rgba(21, 101, 192, 0.07);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+    .journal-item .num {
+      display: block;
+      font-size: 24px;
+      font-weight: bold;
+      color: #1565c0;
+      white-space: nowrap;
+    }
+    .journal-item .label { display: block; font-size: 13px; color: #607d8b; }
+    .journal-note { font-size: 12px; color: #90a4ae; margin: 10px 0 0; }
+
     /* 명상 중 화면 */
     br.m { display: none; }            /* 휴대폰 세로 화면 전용 줄바꿈 (평소에는 숨김) */
     #meditating { display: none; }
@@ -243,6 +285,14 @@
       #breath-text { font-size: 14px; min-height: 22px; }
       .timer { font-size: 30px; margin: 0 0 4px; }
       .hint { font-size: 11px; margin: 2px 0 8px; }
+      .ready-buttons { gap: 8px; }
+      #journal { margin-top: 12px; }
+      .journal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }  /* 세로 화면: 같은 너비 2칸씩 */
+      .journal-item { padding: 8px 4px; }
+      .journal-item .num { font-size: 19px; }
+      .journal-item #j-last { font-size: clamp(14px, 4.8vw, 19px); }  /* 아주 좁은 폰에서만 날짜를 조금 작게 */
+      .journal-item .label { font-size: 11.5px; }
+      .journal-note { font-size: 10.5px; margin-top: 8px; }
     }
 
     /* ===== 휴대폰 가로 화면 (높이 500px 이하로 낮을 때) ===== */
@@ -264,6 +314,12 @@
       .panel ul { margin: 2px 0; padding-left: 18px; }
       .panel li { margin: 0; }
       .big-button { padding: 8px 28px; font-size: 15px; }
+      #journal { margin-top: 8px; }
+      .journal-grid { gap: 6px; }                            /* 가로 화면: 3칸씩, 낮게 */
+      .journal-item { padding: 4px; border-radius: 10px; }
+      .journal-item .num { font-size: 17px; }
+      .journal-item .label { font-size: 11px; }
+      .journal-note { font-size: 10.5px; margin-top: 4px; }
 
       /* 명상 중: 원은 왼쪽, 나머지는 오른쪽에 나란히 (스크롤 없이 한 화면에) */
       #meditating.on {
@@ -522,7 +578,22 @@
       <div id="ready">
         <h2>🧘오늘의 5분 명상</h2>
         <p>편안하게 앉아 눈을 감고,<br class="m"> 음악에 맞춰 천천히 호흡해 보세요.</p>
-        <button class="big-button" onclick="startMeditation()">명상하기</button>
+        <div class="ready-buttons">
+          <button class="big-button" onclick="startMeditation()">명상하기</button>
+          <button class="big-button journal-button" id="btn-journal" onclick="toggleJournal()">명상 일지</button>
+        </div>
+        <!-- 명상 일지: 명상 일지 버튼을 누르면 열리고, 다시 누르면 닫혀요 -->
+        <div id="journal">
+          <div class="journal-grid">
+            <div class="journal-item"><span class="num" id="j-today">0회</span><span class="label">오늘</span></div>
+            <div class="journal-item"><span class="num" id="j-week">0회</span><span class="label">이번 주</span></div>
+            <div class="journal-item"><span class="num" id="j-month">0회</span><span class="label">이번 달</span></div>
+            <div class="journal-item"><span class="num" id="j-streak">0일</span><span class="label">연속 명상</span></div>
+            <div class="journal-item"><span class="num" id="j-last">-</span><span class="label">마지막 명상</span></div>
+            <div class="journal-item"><span class="num" id="j-total">0분</span><span class="label">누적 명상 시간</span></div>
+          </div>
+          <p class="journal-note">5분을 끝까지 마치면 기록돼요<br class="m"> (빨리감기를 쓴 회차는 빼요)</p>
+        </div>
       </div>
       <div id="meditating">
         <p class="now">명상 중입니다…</p>
@@ -570,10 +641,13 @@
     const MEDITATION_SECONDS = 5 * 60;   // 5분 = 300초
     let timerId = null;
     let endTime = 0;
+    let usedSeek = false;                // 이번 회차에 빨리감기 막대를 건드렸는지
 
     function startMeditation() {
       document.getElementById('ready').style.display = 'none';
       document.getElementById('meditating').classList.add('on');
+      usedSeek = false;
+      document.getElementById('progress').max = MEDITATION_SECONDS;  // 막대 끝 = 타이머 시간
       endTime = Date.now() + MEDITATION_SECONDS * 1000;
       updateTimer();
       timerId = setInterval(updateTimer, 1000);
@@ -587,11 +661,15 @@
       const sec = String(left % 60).padStart(2, '0');
       document.getElementById('timer').textContent = min + ':' + sec;
       document.getElementById('progress').value = MEDITATION_SECONDS - left;  // 막대 위치 맞추기
-      if (left <= 0) finishMeditation();
+      if (left <= 0) {
+        if (!usedSeek) recordMeditation();   // 빨리감기 없이 끝까지 마쳤을 때만 기록
+        finishMeditation();
+      }
     }
 
     // 막대를 끌었을 때: 지난 시간을 그 위치로 옮기기
     function seekTo(elapsed) {
+      usedSeek = true;                       // 이번 회차는 기록하지 않아요
       endTime = Date.now() + (MEDITATION_SECONDS - Number(elapsed)) * 1000;
       updateTimer();
     }
@@ -602,6 +680,86 @@
       stopBreathing();
       document.getElementById('meditating').classList.remove('on');
       document.getElementById('ready').style.display = 'block';
+    }
+
+    // ---------- 명상 일지: 마친 날짜·시각을 브라우저에 한 줄씩 저장 ----------
+    const JOURNAL_KEY = 'meditationJournal';   // 브라우저 저장소에서 쓰는 이름
+    const MINUTES_PER_SESSION = 5;             // 기록 1회 = 5분
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    // 날짜를 '2026-12-18' 모양 글자로
+    function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+
+    // 저장된 목록 읽기: ['2026-12-18 21:30', '2026-12-19 07:05', ...]
+    function loadJournal() {
+      try {
+        const list = JSON.parse(localStorage.getItem(JOURNAL_KEY));
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // 명상 1회 기록: 마친 날짜와 시각을 목록 끝에 한 줄 추가
+    function recordMeditation() {
+      const now = new Date();
+      const list = loadJournal();
+      list.push(dayKey(now) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()));
+      try {
+        localStorage.setItem(JOURNAL_KEY, JSON.stringify(list));
+      } catch (e) {
+        // 저장소를 쓸 수 없는 브라우저(사생활 보호 모드 등)에서는 조용히 넘어가요
+      }
+      updateJournal();
+    }
+
+    // 명상 일지 버튼: 누르면 열고, 다시 누르면 닫기 (토글)
+    function toggleJournal() {
+      const open = document.getElementById('journal').classList.toggle('show');
+      document.getElementById('btn-journal').classList.toggle('active', open);
+      if (open) updateJournal();
+    }
+
+    // 저장된 목록으로 숫자 계산해서 보여주기
+    function updateJournal() {
+      const days = loadJournal().map(function (line) { return line.slice(0, 10); });  // 날짜 부분만
+      const today = new Date();
+      const todayKey = dayKey(today);
+
+      // 이번 주 월요일 (일요일이면 6일 전, 월요일이면 오늘)
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - (today.getDay() + 6) % 7);
+      const mondayKey = dayKey(monday);
+      const monthKey = todayKey.slice(0, 7);   // '2026-12'
+
+      const todayCount = days.filter(function (d) { return d === todayKey; }).length;
+      const weekCount  = days.filter(function (d) { return d >= mondayKey && d <= todayKey; }).length;
+      const monthCount = days.filter(function (d) { return d.slice(0, 7) === monthKey; }).length;
+
+      // 연속 일수: 오늘 했으면 오늘부터, 아직 안 했으면 어제부터 거꾸로 세기
+      const daySet = new Set(days);
+      const check = new Date(today);
+      if (!daySet.has(todayKey)) check.setDate(check.getDate() - 1);
+      let streak = 0;
+      while (daySet.has(dayKey(check))) {
+        streak++;
+        check.setDate(check.getDate() - 1);
+      }
+
+      // 마지막 명상 날짜: 연월일 순, 연도는 뒤 두 자리만 '26년 12월 18일'
+      let lastText = '-';
+      if (days.length > 0) {
+        const last = days[days.length - 1];
+        const y = last.slice(2, 4), m = Number(last.slice(5, 7)), d = Number(last.slice(8, 10));
+        lastText = y + '년 ' + m + '월 ' + d + '일';
+      }
+
+      document.getElementById('j-today').textContent  = todayCount + '회';
+      document.getElementById('j-week').textContent   = weekCount + '회';
+      document.getElementById('j-month').textContent  = monthCount + '회';
+      document.getElementById('j-streak').textContent = streak + '일';
+      document.getElementById('j-last').textContent   = lastText;
+      document.getElementById('j-total').textContent  = days.length * MINUTES_PER_SESSION + '분';
     }
 
     // ---------- 숨쉬기 안내 원: 4초 들이쉬기 → 8초 내쉬기 반복 ----------
