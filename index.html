@@ -775,17 +775,6 @@
     // ---------- 명상 일지: 마친 날짜·시각을 브라우저에 한 줄씩 저장 ----------
     const JOURNAL_KEY = 'meditationJournal';   // 브라우저 저장소에서 쓰는 이름
 
-    // 10초 테스트 때 쌓인 기록 지우기: 브라우저마다 처음 한 번만 일지를 비워요
-    // (한 번 지운 브라우저에는 표시를 남겨서, 그 뒤로는 다시 지우지 않아요)
-    try {
-      if (!localStorage.getItem('journalTestReset')) {
-        localStorage.removeItem(JOURNAL_KEY);
-        localStorage.setItem('journalTestReset', 'done');
-      }
-    } catch (e) {
-      // 저장소를 쓸 수 없는 브라우저에서는 그냥 넘어가요
-    }
-
     function pad2(n) { return String(n).padStart(2, '0'); }
     // 날짜를 '2026-12-18' 모양 글자로
     function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
